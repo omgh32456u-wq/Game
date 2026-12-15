@@ -28,7 +28,11 @@ func build_from_file(path: String) -> bool:
 	var landmarks := Node3D.new()
 	landmarks.name = "OSMLandmarks"
 	add_child(landmarks)
+	var feature_index := 0
 	for feature in parsed.features:
+		feature_index += 1
+		if feature_index % 48 == 0:
+			await get_tree().process_frame
 		if typeof(feature) != TYPE_DICTIONARY:
 			continue
 		var tags: Dictionary = feature.get("properties", {})
