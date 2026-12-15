@@ -244,7 +244,7 @@ func _spawn_driveable_taxi() -> void:
 	taxi = CharacterBody3D.new()
 	taxi.set_script(load("res://scripts/drivable_car.gd"))
 	taxi.name = "PlayerTaxi"
-	taxi.position = Vector3(4.2, 0.1, 4.0)
+	taxi.position = Vector3(2.2, 0.1, 2.2)
 	add_child(taxi)
 
 func _toggle_vehicle() -> void:
