@@ -1,0 +1,226 @@
+extends Node3D
+
+const PLAYER_SCRIPT = preload("res://scripts/player.gd")
+var player: CharacterBody3D
+var hud: CanvasLayer
+var mission_label: Label
+var time_of_day := 0.32
+
+func _ready() -> void:
+	_setup_input()
+	_build_environment()
+	_build_city()
+	_spawn_player()
+	_build_hud()
+	_load_game()
+
+func _process(delta: float) -> void:
+	time_of_day = fposmod(time_of_day + delta * 0.00022, 1.0)
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if sun:
+		sun.rotation_degrees.x = -18.0 + sin(time_of_day * TAU) * 12.0
+
+func _setup_input() -> void:
+	_add_key("move_forward", KEY_W)
+	_add_key("move_forward", KEY_UP)
+	_add_key("move_back", KEY_S)
+	_add_key("move_back", KEY_DOWN)
+	_add_key("move_left", KEY_A)
+	_add_key("move_left", KEY_LEFT)
+	_add_key("move_right", KEY_D)
+	_add_key("move_right", KEY_RIGHT)
+	_add_key("run", KEY_SHIFT)
+	_add_key("jump", KEY_SPACE)
+
+func _add_key(action: String, key: Key) -> void:
+	if not InputMap.has_action(action): InputMap.add_action(action)
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	InputMap.action_add_event(action, event)
+
+func _build_environment() -> void:
+	var env := WorldEnvironment.new()
+	var e := Environment.new()
+	e.background_mode = Environment.BG_SKY
+	e.sky = Sky.new()
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color(0.72, 0.77, 0.82)
+	e.ambient_light_energy = 0.75
+	e.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.environment = e
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.rotation_degrees = Vector3(-35, -28, 0)
+	sun.light_energy = 1.15
+	sun.shadow_enabled = true
+	add_child(sun)
+	var ground := _box("Ground", Vector3(0,-0.3,0), Vector3(260,0.5,260), Color(0.78,0.72,0.58))
+	add_child(ground)
+
+func _build_city() -> void:
+	# Procedural Egyptian Delta town blockout: connected streets, shops, homes and landmarks.
+	var road_mat := Color(0.19,0.20,0.21)
+	for z in range(-100, 101, 24):
+		_add_box("Street", Vector3(0,0.01,z), Vector3(260,0.08,8), road_mat)
+		for x in range(-120, 121, 12):
+			_add_box("LaneMark", Vector3(x,0.065,z), Vector3(5,0.025,0.16), Color(0.92,0.82,0.48))
+	for x in range(-96, 97, 24):
+		_add_box("Street", Vector3(x,0.02,0), Vector3(8,0.09,260), road_mat)
+		for z in range(-120, 121, 12):
+			_add_box("LaneMark", Vector3(x,0.075,z), Vector3(0.16,0.025,5), Color(0.92,0.82,0.48))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261215
+	var palette := [Color(0.83,0.72,0.58),Color(0.91,0.84,0.70),Color(0.72,0.65,0.54),Color(0.86,0.78,0.65)]
+	for x in range(-108,109,12):
+		for z in range(-108,109,12):
+			if abs(x) < 8 or abs(z) < 8: continue
+			var h := rng.randf_range(5.0,15.0)
+			var w := rng.randf_range(6.0,9.0)
+			_add_box("EgyptianBuilding", Vector3(x,h/2,z), Vector3(w,h,w), palette[rng.randi_range(0,palette.size()-1)])
+			_add_box("Roof", Vector3(x,h+0.18,z), Vector3(w+0.2,0.35,w+0.2), Color(0.57,0.48,0.38))
+	# Landmark mosque with dome and minaret.
+	_add_box("Mosque", Vector3(18,4,18), Vector3(15,8,13), Color(0.88,0.83,0.68))
+	_add_cylinder("MosqueDome", Vector3(18,9,18), 4.2, 2.5, Color(0.23,0.48,0.43))
+	_add_box("Minaret", Vector3(25,10,16), Vector3(2.2,20,2.2), Color(0.91,0.86,0.74))
+	_add_cylinder("MinaretCap", Vector3(25,20.5,16), 1.4, 2.0, Color(0.23,0.48,0.43))
+	# Street-side shopfronts.
+	for i in range(5):
+		var x := -30.0 + i * 13.0
+		_add_box("Shop", Vector3(x,2.0,13), Vector3(9,4,5), Color(0.77,0.58,0.35))
+		_add_box("ShopAwning", Vector3(x,3.5,10.25), Vector3(9.4,0.45,0.45), [Color(0.72,0.16,0.12),Color(0.12,0.36,0.62),Color(0.16,0.48,0.28)][i%3])
+	# Park / small green square.
+	_add_box("PublicSquare", Vector3(-20,0.04,-20), Vector3(20,0.12,18), Color(0.25,0.43,0.24))
+	for i in range(12):
+		var p := Vector3(-28 + (i%4)*5,0,-26 + int(i/4)*5)
+		_add_tree(p)
+
+func _add_tree(p: Vector3) -> void:
+	_add_cylinder("TreeTrunk", p+Vector3(0,1.2,0), 0.22, 2.4, Color(0.34,0.22,0.12))
+	var crown := SphereMesh.new()
+	crown.radius = 1.25
+	crown.height = 2.5
+	var n := MeshInstance3D.new()
+	n.mesh = crown
+	n.position = p+Vector3(0,3,0)
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.18,0.39,0.19)
+	n.material_override = m
+	add_child(n)
+
+func _add_box(n: String, p: Vector3, s: Vector3, c: Color) -> void:
+	var node := _box(n,p,s,c)
+	add_child(node)
+	var body := StaticBody3D.new()
+	body.position = p
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = s
+	col.shape = shape
+	body.add_child(col)
+	add_child(body)
+
+func _box(n: String, p: Vector3, s: Vector3, c: Color) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = n
+	var mesh := BoxMesh.new()
+	mesh.size = s
+	node.mesh = mesh
+	node.position = p
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = c
+	mat.roughness = 0.92
+	node.material_override = mat
+	return node
+
+func _add_cylinder(n: String, p: Vector3, radius: float, height: float, c: Color) -> void:
+	var node := MeshInstance3D.new()
+	node.name = n
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = height
+	node.mesh = mesh
+	node.position = p
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = c
+	node.material_override = mat
+	add_child(node)
+
+func _spawn_player() -> void:
+	player = CharacterBody3D.new()
+	player.set_script(PLAYER_SCRIPT)
+	player.name = "Player"
+	player.position = Vector3(0,1,4)
+	add_child(player)
+
+func _build_hud() -> void:
+	hud = CanvasLayer.new()
+	add_child(hud)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(18,18)
+	panel.custom_minimum_size = Vector2(300,78)
+	hud.add_child(panel)
+	var v := VBoxContainer.new()
+	panel.add_child(v)
+	var title := Label.new()
+	title.text = "أبو كبير لايف  |  ABK LIFE"
+	title.add_theme_font_size_override("font_size",22)
+	v.add_child(title)
+	mission_label = Label.new()
+	mission_label.text = "مرحباً بك! استكشف المدينة — المهمة: زور ميدان المدينة"
+	v.add_child(mission_label)
+	var help := Label.new()
+	help.text = "WASD / الأسهم للحركة • Shift للجري • Space للقفز"
+	help.position = Vector2(18,104)
+	hud.add_child(help)
+	var map_panel := PanelContainer.new()
+	map_panel.position = Vector2(1010,18)
+	map_panel.custom_minimum_size = Vector2(245,190)
+	hud.add_child(map_panel)
+	var map_text := Label.new()
+	map_text.text = "خريطة أبو كبير\n\n■ ميدان المدينة\n● المسجد\n━ شارع التحرير\n\n(خريطة استكشافية أولية)"
+	map_panel.add_child(map_text)
+	var touch := HBoxContainer.new()
+	touch.position = Vector2(18,560)
+	hud.add_child(touch)
+	for pair in [["◀","move_left"],["▲","move_forward"],["▼","move_back"],["▶","move_right"]]:
+		var b := Button.new()
+		b.text = pair[0]
+		b.custom_minimum_size = Vector2(62,62)
+		b.button_down.connect(_touch_action.bind(pair[1],true))
+		b.button_up.connect(_touch_action.bind(pair[1],false))
+		touch.add_child(b)
+	var jump := Button.new()
+	jump.text = "قفز"
+	jump.position = Vector2(1100,570)
+	jump.custom_minimum_size = Vector2(110,70)
+	jump.pressed.connect(func(): Input.action_press("jump"); get_tree().create_timer(0.15).timeout.connect(func(): Input.action_release("jump")))
+	hud.add_child(jump)
+	var run := Button.new()
+	run.text = "جري"
+	run.position = Vector2(980,570)
+	run.custom_minimum_size = Vector2(100,70)
+	run.button_down.connect(func(): player.running = true)
+	run.button_up.connect(func(): player.running = false)
+	hud.add_child(run)
+
+func _touch_action(action: String, pressed: bool) -> void:
+	if pressed: Input.action_press(action)
+	else: Input.action_release(action)
+
+func _load_game() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load("user://save.cfg") == OK:
+		player.position = cfg.get_value("player","position",player.position)
+		mission_label.text = "تم تحميل تقدمك — استكشف المدينة!"
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
+		_save_game()
+
+func _save_game() -> void:
+	if not is_instance_valid(player): return
+	var cfg := ConfigFile.new()
+	cfg.set_value("player","position",player.position)
+	cfg.save("user://save.cfg")
