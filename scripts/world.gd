@@ -26,6 +26,7 @@ func _ready() -> void:
 	_spawn_player()
 	_spawn_driveable_taxi()
 	_build_hud()
+	_apply_quality()
 	_load_game()
 
 func _process(delta: float) -> void:
@@ -356,7 +357,7 @@ func _build_hud() -> void:
 
 	var pause_button := Button.new()
 	pause_button.text = "Ⅱ"
-	pause_button.position = Vector2(1160, 560)
+	pause_button.position = Vector2(340, 18)
 	pause_button.custom_minimum_size = Vector2(72, 70)
 	pause_button.pressed.connect(_toggle_settings)
 	hud.add_child(pause_button)
