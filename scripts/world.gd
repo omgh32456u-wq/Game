@@ -5,11 +5,15 @@ var player: CharacterBody3D
 var hud: CanvasLayer
 var mission_label: Label
 var time_of_day := 0.32
+var mission_complete := false
+var mission_marker: Node3D
 
 func _ready() -> void:
 	_setup_input()
 	_build_environment()
 	_build_city()
+	_spawn_pedestrians()
+	_create_mission_zone()
 	_spawn_player()
 	_build_hud()
 	_load_game()
@@ -19,6 +23,8 @@ func _process(delta: float) -> void:
 	var sun := get_node_or_null("Sun") as DirectionalLight3D
 	if sun:
 		sun.rotation_degrees.x = -18.0 + sin(time_of_day * TAU) * 12.0
+	if is_instance_valid(mission_marker):
+		mission_marker.position.y = 1.8 + sin(Time.get_ticks_msec() * 0.002) * 0.22
 
 func _setup_input() -> void:
 	_add_key("move_forward", KEY_W)
@@ -94,6 +100,59 @@ func _build_city() -> void:
 	for i in range(12):
 		var p := Vector3(-28 + (i%4)*5,0,-26 + int(i/4)*5)
 		_add_tree(p)
+
+
+func _spawn_pedestrians() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 42026
+	for i in range(18):
+		var pedestrian := CharacterBody3D.new()
+		pedestrian.set_script(load("res://scripts/npc.gd"))
+		pedestrian.name = "Pedestrian_%02d" % i
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var lane_z := rng.randf_range(-92.0, 92.0)
+		var lane_x := rng.randf_range(-92.0, 92.0)
+		if i % 4 < 2:
+			pedestrian.position = Vector3(side * 5.7, 0.05, lane_z)
+		else:
+			pedestrian.position = Vector3(lane_x, 0.05, side * 5.7)
+		add_child(pedestrian)
+
+func _create_mission_zone() -> void:
+	var area := Area3D.new()
+	area.name = "TownSquareMission"
+	area.position = Vector3(-20, 0.8, -20)
+	var collision := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 5.5
+	collision.shape = sphere
+	area.add_child(collision)
+	area.body_entered.connect(_on_mission_area_entered)
+	add_child(area)
+	mission_marker = Node3D.new()
+	mission_marker.name = "MissionMarker"
+	mission_marker.position = Vector3(-20, 1.8, -20)
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = 1.05
+	torus.outer_radius = 1.3
+	ring.mesh = torus
+	var marker_material := StandardMaterial3D.new()
+	marker_material.albedo_color = Color("#f4c542")
+	marker_material.emission_enabled = true
+	marker_material.emission = Color("#d99b16")
+	ring.material_override = marker_material
+	mission_marker.add_child(ring)
+	add_child(mission_marker)
+
+func _on_mission_area_entered(body: Node3D) -> void:
+	if body != player or mission_complete:
+		return
+	mission_complete = true
+	mission_label.text = "أحسنت! وصلت إلى ميدان المدينة — المهمة اكتملت"
+	if is_instance_valid(mission_marker):
+		mission_marker.queue_free()
+		mission_marker = null
 
 func _add_tree(p: Vector3) -> void:
 	_add_cylinder("TreeTrunk", p+Vector3(0,1.2,0), 0.22, 2.4, Color(0.34,0.22,0.12))
@@ -213,7 +272,11 @@ func _load_game() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://save.cfg") == OK:
 		player.position = cfg.get_value("player","position",player.position)
-		mission_label.text = "تم تحميل تقدمك — استكشف المدينة!"
+		mission_complete = cfg.get_value("progress","square_mission_complete",false)
+		mission_label.text = "المهمة مكتملة — استكشف المدينة!" if mission_complete else "تم تحميل تقدمك — زور ميدان المدينة!"
+		if mission_complete and is_instance_valid(mission_marker):
+			mission_marker.queue_free()
+			mission_marker = null
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
@@ -223,4 +286,5 @@ func _save_game() -> void:
 	if not is_instance_valid(player): return
 	var cfg := ConfigFile.new()
 	cfg.set_value("player","position",player.position)
+	cfg.set_value("progress","square_mission_complete",mission_complete)
 	cfg.save("user://save.cfg")
