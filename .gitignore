@@ -1,0 +1,6 @@
+/.godot/
+/build/
+/.export/
+/android/
+*.apk
+*.tmp
