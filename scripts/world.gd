@@ -340,7 +340,7 @@ func _build_hud() -> void:
 	ui_theme.default_font = ARABIC_FONT
 	ui_theme.default_font_size = 22
 	ui_root.theme = ui_theme
-	ui_root.add_child(ui_root)
+	hud.add_child(ui_root)
 	add_child(hud)
 	var panel := PanelContainer.new()
 	panel.layout_direction = Control.LAYOUT_DIRECTION_RTL
