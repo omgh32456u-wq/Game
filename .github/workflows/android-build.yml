@@ -26,6 +26,8 @@ jobs:
         with:
           version: 4.3.0
           use-dotnet: false
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
       - name: Configure Android SDK
         run: |
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
