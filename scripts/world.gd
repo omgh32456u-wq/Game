@@ -19,6 +19,7 @@ var accelerate_button: Button
 var brake_button: Button
 var minimap_camera: Camera3D
 var main_menu_panel: PanelContainer
+const ARABIC_FONT: FontFile = preload("res://assets/NotoSansArabic.ttf")
 var settings_return_to_menu := false
 var mission_checkpoints: Array[Vector3] = [Vector3(-20, 0.8, -20), Vector3(18, 0.8, 18), Vector3(2.2, 0.8, 2.2)]
 var mission_names: Array[String] = ["ميدان المدينة", "المسجد", "نقطة البداية"]
@@ -323,8 +324,13 @@ func _spawn_player() -> void:
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	var ui_theme := Theme.new()
+	ui_theme.default_font = ARABIC_FONT
+	ui_theme.default_font_size = 22
+	hud.theme = ui_theme
 	add_child(hud)
 	var panel := PanelContainer.new()
+	panel.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	panel.position = Vector2(18,18)
 	panel.custom_minimum_size = Vector2(300,78)
 	hud.add_child(panel)
@@ -415,6 +421,7 @@ func _build_hud() -> void:
 	pause_button.pressed.connect(func(): settings_return_to_menu = false; _toggle_settings())
 	hud.add_child(pause_button)
 	settings_panel = PanelContainer.new()
+	settings_panel.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	settings_panel.position = Vector2(440, 190)
 	settings_panel.custom_minimum_size = Vector2(400, 300)
 	settings_panel.visible = false
@@ -449,6 +456,7 @@ func _build_hud() -> void:
 	menu_button.pressed.connect(_return_to_main_menu)
 	settings_box.add_child(menu_button)
 	main_menu_panel = PanelContainer.new()
+	main_menu_panel.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	main_menu_panel.position = Vector2(410, 115)
 	main_menu_panel.size = Vector2(460, 490)
 	main_menu_panel.custom_minimum_size = Vector2(460, 490)
