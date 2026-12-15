@@ -78,6 +78,8 @@ func _add_road(parent: Node3D, geometry: Array, kind: String, road_name: String)
 		shape.size = Vector3(width, 0.18, length)
 		collision.shape = shape
 		segment.add_child(collision)
+		segment.collision_layer = 2
+		segment.collision_mask = 0
 		segment.position = (a + b) * 0.5
 		segment.position.y = 0.015
 		segment.rotation.y = atan2(delta.x, delta.z)
