@@ -82,7 +82,16 @@ func _build_environment() -> void:
 	var env := WorldEnvironment.new()
 	var e := Environment.new()
 	e.background_mode = Environment.BG_SKY
-	e.sky = Sky.new()
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color("#3978a8")
+	sky_material.sky_horizon_color = Color("#b9d5e8")
+	sky_material.ground_bottom_color = Color("#665f53")
+	sky_material.ground_horizon_color = Color("#c6b99f")
+	sky_material.sun_angle_max = 18.0
+	sky_material.sun_curve = 0.12
+	sky.sky_material = sky_material
+	e.sky = sky
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color(0.72, 0.77, 0.82)
 	e.ambient_light_energy = 0.75
