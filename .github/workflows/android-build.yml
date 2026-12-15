@@ -1,0 +1,36 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "feature/abk-life-game"]
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot
+        uses: chickensoft-games/setup-godot@v2
+        with:
+          version: 4.3.0
+          use-dotnet: false
+      - name: Install Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Godot export templates
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O /tmp/templates.tpz
+          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
+          cp /tmp/godot-templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+      - name: Import project
+        run: godot --headless --path . --editor --quit
+      - name: Export APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug Android build/ABK-LIFE.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ABK-LIFE-Android-APK
+          path: build/ABK-LIFE.apk
+          if-no-files-found: error
