@@ -15,7 +15,7 @@ func build_from_file(path: String) -> bool:
 	if not FileAccess.file_exists(path):
 		return false
 	var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("elements"):
+	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("features"):
 		push_warning("OSM dataset is missing or invalid; using fallback city blockout.")
 		return false
 	var roads := Node3D.new()
@@ -27,20 +27,24 @@ func build_from_file(path: String) -> bool:
 	var landmarks := Node3D.new()
 	landmarks.name = "OSMLandmarks"
 	add_child(landmarks)
-	for element in parsed.elements:
-		if typeof(element) != TYPE_DICTIONARY:
+	for feature in parsed.features:
+		if typeof(feature) != TYPE_DICTIONARY:
 			continue
-		var tags: Dictionary = element.get("tags", {})
-		if element.get("type", "") == "way":
-			var geometry: Array = element.get("geometry", [])
-			if tags.has("highway") and geometry.size() >= 2:
-				_add_road(roads, geometry, str(tags.get("highway", "residential")), str(tags.get("name:ar", tags.get("name", ""))))
-			elif tags.has("building") and geometry.size() >= 4:
-				_add_building(buildings, geometry, tags)
+		var tags: Dictionary = feature.get("properties", {})
+		var geometry: Dictionary = feature.get("geometry", {})
+		var coordinates = geometry.get("coordinates", [])
+		var kind := str(geometry.get("type", ""))
+		if kind == "LineString" and tags.has("highway"):
+			_add_road(roads, _coords_to_points(coordinates), str(tags.get("highway", "residential")), str(tags.get("name:ar", tags.get("name", ""))))
+		elif kind == "Polygon" and tags.has("building") and coordinates.size() > 0:
+			var outline: Array = _coords_to_points(coordinates[0])
+			if outline.size() >= 4:
+				_add_building(buildings, outline, tags)
 				if tags.has("amenity") or tags.has("shop") or tags.has("tourism"):
-					_add_way_poi(landmarks, geometry, tags)
-		elif element.get("type", "") == "node" and (tags.has("amenity") or tags.has("shop") or tags.has("tourism")):
-			_add_poi(landmarks, element, tags)
+					_add_way_poi(landmarks, outline, tags)
+		elif kind == "Point" and (tags.has("amenity") or tags.has("shop") or tags.has("tourism")):
+			var p: Array = coordinates
+			_add_poi(landmarks, {"lon": p[0], "lat": p[1]}, tags)
 	return road_count > 0
 
 func _to_local(lat: float, lon: float) -> Vector3:
@@ -168,3 +172,10 @@ func _add_way_poi(parent: Node3D, geometry: Array, tags: Dictionary) -> void:
 	var mid: Dictionary = geometry[int(geometry.size() / 2)]
 	var element := {"lat": mid.lat, "lon": mid.lon}
 	_add_poi(parent, element, tags)
+
+func _coords_to_points(coords: Array) -> Array:
+	var points: Array = []
+	for coordinate in coords:
+		if coordinate is Array and coordinate.size() >= 2:
+			points.append({"lon": coordinate[0], "lat": coordinate[1]})
+	return points
