@@ -92,7 +92,7 @@ func _build_city() -> void:
 	osm_city.name = "OSMCity"
 	osm_city.set_script(load("res://scripts/osm_city.gd"))
 	add_child(osm_city)
-	if bool(osm_city.call("build_from_file", "res://data/abu_kabir_osm.json")):
+	if bool(osm_city.call("build_from_file", "res://data/abu_kabir_osm.geojson")):
 		var osm_points: Array = osm_city.call("get_mission_points")
 		if osm_points.size() >= 3:
 			mission_checkpoints = [osm_points[0], osm_points[1], osm_points[2]]
