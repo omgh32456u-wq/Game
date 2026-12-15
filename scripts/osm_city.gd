@@ -9,6 +9,7 @@ const METERS_PER_LON := 95500.0
 var road_count := 0
 var building_count := 0
 var poi_count := 0
+var mission_points: Array[Vector3] = []
 
 func build_from_file(path: String) -> bool:
 	if not FileAccess.file_exists(path):
@@ -126,6 +127,8 @@ func _add_poi(parent: Node3D, element: Dictionary, tags: Dictionary) -> void:
 	var p := _to_local(float(element.get("lat", CENTER_LAT)), float(element.get("lon", CENTER_LON)))
 	var marker := Node3D.new()
 	marker.position = p
+	if mission_points.size() < 24:
+		mission_points.append(p + Vector3(0, 0.8, 0))
 	var pole := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = 0.18
@@ -138,10 +141,13 @@ func _add_poi(parent: Node3D, element: Dictionary, tags: Dictionary) -> void:
 	pole.material_override = material
 	marker.add_child(pole)
 	var label := Label3D.new()
-	label.text = str(tags.get("name:ar", tags.get("name", tags.get("shop", tags.get("amenity", "مكان"))))
+	label.text = str(tags.get("name:ar", tags.get("name", tags.get("shop", tags.get("amenity", "مكان")))))
 	label.position.y = 2.7
 	label.font_size = 30
 	label.outline_size = 6
 	marker.add_child(label)
 	parent.add_child(marker)
 	poi_count += 1
+
+func get_mission_points() -> Array[Vector3]:
+	return mission_points.duplicate()
