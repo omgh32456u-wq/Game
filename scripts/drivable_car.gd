@@ -47,7 +47,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if driving:
 		throttle = Input.get_action_strength("accelerate") - Input.get_action_strength("brake")
-		steering = Input.get_action_strength("steer_right") - Input.get_action_strength("steer_left")
+		steering = Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
 		if Input.is_action_pressed("move_forward"): throttle = 1.0
 		if Input.is_action_pressed("move_back"): throttle = -1.0
 		speed_value = move_toward(speed_value, throttle * (max_speed if throttle >= 0.0 else reverse_speed), acceleration * delta)
