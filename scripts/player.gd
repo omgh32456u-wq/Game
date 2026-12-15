@@ -9,6 +9,7 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var running := false
 var joystick_vector := Vector2.ZERO
 var camera_pivot: Node3D
+var touch_look_sensitivity := 0.004
 
 func _ready() -> void:
 	_build_body()
@@ -63,3 +64,11 @@ func _physics_process(delta: float) -> void:
 
 func set_move_vector(value: Vector2) -> void:
 	joystick_vector = value.limit_length(1.0)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenDrag:
+		camera_pivot.rotation.y -= event.relative.x * touch_look_sensitivity
+		camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - event.relative.y * touch_look_sensitivity, deg_to_rad(-32.0), deg_to_rad(24.0))
+	elif event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+		camera_pivot.rotation.y -= event.relative.x * 0.004
+		camera_pivot.rotation.x = clamp(camera_pivot.rotation.x - event.relative.y * 0.004, deg_to_rad(-32.0), deg_to_rad(24.0))
