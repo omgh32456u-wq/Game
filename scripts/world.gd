@@ -26,17 +26,19 @@ var mission_names: Array[String] = ["ميدان المدينة", "المسجد",
 func _ready() -> void:
 	_setup_input()
 	_build_environment()
-	_build_city()
-	_spawn_pedestrians()
-	_spawn_traffic()
-	_create_mission_zone()
+	# Put the real game menu on screen before expensive city generation starts.
 	_spawn_player()
 	_spawn_driveable_taxi()
 	_build_hud()
 	_apply_quality()
-	_load_game()
 	main_menu_panel.visible = true
 	get_tree().paused = true
+	await get_tree().process_frame
+	await _build_city_async()
+	_spawn_pedestrians()
+	_spawn_traffic()
+	_create_mission_zone()
+	_load_game()
 
 func _process(delta: float) -> void:
 	time_of_day = fposmod(time_of_day + delta * 0.00022, 1.0)
@@ -95,12 +97,13 @@ func _build_environment() -> void:
 	var ground := _box("Ground", Vector3(0,-0.3,0), Vector3(260,0.5,260), Color(0.78,0.72,0.58))
 	add_child(ground)
 
-func _build_city() -> void:
+func _build_city_async() -> void:
 	var osm_city := Node3D.new()
 	osm_city.name = "OSMCity"
 	osm_city.set_script(load("res://scripts/osm_city.gd"))
 	add_child(osm_city)
-	if bool(osm_city.call("build_from_file", "res://data/abu_kabir_osm.geojson")):
+	var city_built: bool = await osm_city.call("build_from_file", "res://data/abu_kabir_osm.geojson")
+	if city_built:
 		var osm_points: Array = osm_city.call("get_mission_points")
 		var osm_names: Array = osm_city.call("get_mission_names")
 		if osm_points.size() >= 3:
