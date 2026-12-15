@@ -70,6 +70,7 @@ jobs:
           mkdir -p build
           godot --headless --path . --verbose --export-debug Android build/ABK-LIFE.apk 2>&1 | tee /tmp/abk-export.log
           test -s build/ABK-LIFE.apk
+          unzip -l build/ABK-LIFE.apk | grep -q "abu_kabir_osm.geojson"
           file build/ABK-LIFE.apk
       - uses: actions/upload-artifact@v4
         with:
