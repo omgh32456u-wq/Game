@@ -163,6 +163,7 @@ func _add_poi(parent: Node3D, element: Dictionary, tags: Dictionary) -> void:
 	pole.material_override = material
 	marker.add_child(pole)
 	var label := Label3D.new()
+	label.font = load("res://assets/NotoSansArabic.ttf")
 	label.text = str(tags.get("name:ar", tags.get("name", tags.get("shop", tags.get("amenity", "مكان")))))
 	label.position.y = 2.7
 	label.font_size = 30
