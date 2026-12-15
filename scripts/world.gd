@@ -13,6 +13,7 @@ func _ready() -> void:
 	_build_environment()
 	_build_city()
 	_spawn_pedestrians()
+	_spawn_traffic()
 	_create_mission_zone()
 	_spawn_player()
 	_build_hud()
@@ -117,6 +118,26 @@ func _spawn_pedestrians() -> void:
 		else:
 			pedestrian.position = Vector3(lane_x, 0.05, side * 5.7)
 		add_child(pedestrian)
+
+
+func _spawn_traffic() -> void:
+	var car_script = load("res://scripts/traffic_car.gd")
+	var paints := [Color("#b83d32"), Color("#e0d5bd"), Color("#315d7b"), Color("#d2a33c"), Color("#4c5550"), Color("#eeeeea")]
+	for i in range(12):
+		var car := Node3D.new()
+		car.set_script(car_script)
+		car.name = "Traffic_%02d" % i
+		car.speed = 4.0 + float(i % 4) * 0.8
+		car.paint = paints[i % paints.size()]
+		if i % 2 == 0:
+			car.travel_axis = Vector3.RIGHT if i % 4 == 0 else Vector3.LEFT
+			car.position = Vector3(-112.0 + float(i) * 18.0, 0.0, float((i % 5) - 2) * 24.0 + 1.7)
+			car.rotation.y = PI / 2.0 if car.travel_axis.x > 0.0 else -PI / 2.0
+		else:
+			car.travel_axis = Vector3.BACK if i % 4 == 1 else Vector3.FORWARD
+			car.position = Vector3(float((i % 5) - 2) * 24.0 - 1.7, 0.0, -112.0 + float(i) * 18.0)
+			car.rotation.y = 0.0 if car.travel_axis.z < 0.0 else PI
+		add_child(car)
 
 func _create_mission_zone() -> void:
 	var area := Area3D.new()
