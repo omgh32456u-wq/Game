@@ -7,6 +7,10 @@ var mission_label: Label
 var time_of_day := 0.32
 var mission_complete := false
 var mission_marker: Node3D
+var taxi: CharacterBody3D
+var driving := false
+var speed_label: Label
+var interaction_button: Button
 
 func _ready() -> void:
 	_setup_input()
@@ -16,6 +20,7 @@ func _ready() -> void:
 	_spawn_traffic()
 	_create_mission_zone()
 	_spawn_player()
+	_spawn_driveable_taxi()
 	_build_hud()
 	_load_game()
 
@@ -26,6 +31,10 @@ func _process(delta: float) -> void:
 		sun.rotation_degrees.x = -18.0 + sin(time_of_day * TAU) * 12.0
 	if is_instance_valid(mission_marker):
 		mission_marker.position.y = 1.8 + sin(Time.get_ticks_msec() * 0.002) * 0.22
+	if Input.is_action_just_pressed("interact"):
+		_toggle_vehicle()
+	if driving and is_instance_valid(taxi) and is_instance_valid(speed_label):
+		speed_label.text = "السرعة: %d كم/س" % int(abs(taxi.speed_value) * 3.6)
 
 func _setup_input() -> void:
 	_add_key("move_forward", KEY_W)
@@ -38,6 +47,11 @@ func _setup_input() -> void:
 	_add_key("move_right", KEY_RIGHT)
 	_add_key("run", KEY_SHIFT)
 	_add_key("jump", KEY_SPACE)
+	_add_key("interact", KEY_E)
+	_add_key("accelerate", KEY_W)
+	_add_key("brake", KEY_S)
+	_add_key("steer_left", KEY_A)
+	_add_key("steer_right", KEY_D)
 
 func _add_key(action: String, key: Key) -> void:
 	if not InputMap.has_action(action): InputMap.add_action(action)
@@ -226,6 +240,34 @@ func _add_cylinder(n: String, p: Vector3, radius: float, height: float, c: Color
 	node.material_override = mat
 	add_child(node)
 
+func _spawn_driveable_taxi() -> void:
+	taxi = CharacterBody3D.new()
+	taxi.set_script(load("res://scripts/drivable_car.gd"))
+	taxi.name = "PlayerTaxi"
+	taxi.position = Vector3(4.2, 0.1, 4.0)
+	add_child(taxi)
+
+func _toggle_vehicle() -> void:
+	if not is_instance_valid(taxi) or not is_instance_valid(player):
+		return
+	if not driving and player.global_position.distance_to(taxi.global_position) < 4.5:
+		driving = true
+		player.visible = false
+		player.set_physics_process(false)
+		taxi.set_driving(true)
+		interaction_button.text = "ترجل"
+		mission_label.text = "أنت تقود الآن — WASD للتحكم، E للنزول"
+	elif driving:
+		driving = false
+		taxi.set_driving(false)
+		player.global_position = taxi.global_position + taxi.global_transform.basis.x * 2.4
+		player.visible = true
+		player.set_physics_process(true)
+		var player_camera := player.get_node_or_null("CameraPivot/Camera3D") as Camera3D
+		if player_camera: player_camera.current = true
+		interaction_button.text = "اركب"
+		mission_label.text = "يمكنك استكشاف المدينة سيراً أو بالسيارة"
+
 func _spawn_player() -> void:
 	player = CharacterBody3D.new()
 	player.set_script(PLAYER_SCRIPT)
@@ -276,6 +318,16 @@ func _build_hud() -> void:
 	jump.custom_minimum_size = Vector2(110,70)
 	jump.pressed.connect(func(): Input.action_press("jump"); get_tree().create_timer(0.15).timeout.connect(func(): Input.action_release("jump")))
 	hud.add_child(jump)
+	interaction_button = Button.new()
+	interaction_button.text = "اركب"
+	interaction_button.position = Vector2(850,570)
+	interaction_button.custom_minimum_size = Vector2(110,70)
+	interaction_button.pressed.connect(_toggle_vehicle)
+	hud.add_child(interaction_button)
+	speed_label = Label.new()
+	speed_label.position = Vector2(850,520)
+	speed_label.text = ""
+	hud.add_child(speed_label)
 	var run := Button.new()
 	run.text = "جري"
 	run.position = Vector2(980,570)
