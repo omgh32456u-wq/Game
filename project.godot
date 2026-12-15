@@ -7,6 +7,10 @@ run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/description="لعبة عالم مفتوح ثلاثية الأبعاد مستوحاة من أبو كبير - الشرقية"
 
+[application]
+boot_splash/show_image=false
+boot_splash/fullsize=false
+
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
