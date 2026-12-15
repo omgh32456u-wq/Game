@@ -48,6 +48,11 @@ jobs:
           mkdir -p data
           curl -fSL --retry 3 --connect-timeout 20 --max-time 180 'https://api.openstreetmap.org/api/0.6/map?bbox=31.655,30.715,31.688,30.738' -o data/abu_kabir.osm
           python tools/osm_xml_to_geojson.py data/abu_kabir.osm data/abu_kabir_osm.geojson
+      - name: Install Arabic font
+        run: |
+          mkdir -p assets
+          curl -fL --retry 3 'https://github.com/google/fonts/raw/main/ofl/notosansarabic/NotoSansArabic%5Bwdth,wght%5D.ttf' -o assets/NotoSansArabic.ttf
+          test -s assets/NotoSansArabic.ttf
       - name: Install Godot export templates and configure Android paths
         run: |
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable ~/.config/godot
@@ -80,6 +85,7 @@ jobs:
           godot --headless --path . --verbose --export-debug Android build/ABK-LIFE.apk 2>&1 | tee /tmp/abk-export.log
           test -s build/ABK-LIFE.apk
           unzip -l build/ABK-LIFE.apk | grep -q "abu_kabir_osm.geojson"
+          unzip -l build/ABK-LIFE.apk | grep -q "NotoSansArabic.ttf"
           APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
           "$APKSIGNER" verify --verbose --print-certs build/ABK-LIFE.apk
           "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c -v 4 build/ABK-LIFE.apk
