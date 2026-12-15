@@ -38,6 +38,7 @@ func _ready() -> void:
 	collision.shape = shape
 	collision.position.y = 0.75
 	add_child(collision)
+	collision_mask = 5
 	follow_camera = Camera3D.new()
 	follow_camera.position = Vector3(0, 4.5, 8.5)
 	follow_camera.rotation_degrees.x = -18
