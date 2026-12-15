@@ -333,16 +333,20 @@ func _spawn_player() -> void:
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
 	hud.process_mode = Node.PROCESS_MODE_ALWAYS
+	var ui_root := Control.new()
+	ui_root.name = "UIRoot"
+	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var ui_theme := Theme.new()
 	ui_theme.default_font = ARABIC_FONT
 	ui_theme.default_font_size = 22
-	hud.theme = ui_theme
+	ui_root.theme = ui_theme
+	ui_root.add_child(ui_root)
 	add_child(hud)
 	var panel := PanelContainer.new()
 	panel.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	panel.position = Vector2(18,18)
 	panel.custom_minimum_size = Vector2(300,78)
-	hud.add_child(panel)
+	ui_root.add_child(panel)
 	var v := VBoxContainer.new()
 	panel.add_child(v)
 	var title := Label.new()
@@ -355,12 +359,12 @@ func _build_hud() -> void:
 	var help := Label.new()
 	help.text = "WASD / الأسهم للحركة • Shift للجري • Space للقفز"
 	help.position = Vector2(18,104)
-	hud.add_child(help)
+	ui_root.add_child(help)
 	var map_container := SubViewportContainer.new()
 	map_container.position = Vector2(1010, 18)
 	map_container.size = Vector2(245, 190)
 	map_container.stretch = true
-	hud.add_child(map_container)
+	ui_root.add_child(map_container)
 	var map_viewport := SubViewport.new()
 	map_viewport.size = Vector2i(512, 400)
 	map_viewport.world_3d = get_viewport().world_3d
@@ -375,7 +379,7 @@ func _build_hud() -> void:
 	map_viewport.add_child(minimap_camera)
 	var touch := HBoxContainer.new()
 	touch.position = Vector2(18,560)
-	hud.add_child(touch)
+	ui_root.add_child(touch)
 	for pair in [["◀","move_left"],["▲","move_forward"],["▼","move_back"],["▶","move_right"]]:
 		var b := Button.new()
 		b.text = pair[0]
@@ -388,17 +392,17 @@ func _build_hud() -> void:
 	jump.position = Vector2(1100,570)
 	jump.custom_minimum_size = Vector2(110,70)
 	jump.pressed.connect(func(): Input.action_press("jump"); get_tree().create_timer(0.15).timeout.connect(func(): Input.action_release("jump")))
-	hud.add_child(jump)
+	ui_root.add_child(jump)
 	interaction_button = Button.new()
 	interaction_button.text = "اركب"
 	interaction_button.position = Vector2(850,570)
 	interaction_button.custom_minimum_size = Vector2(110,70)
 	interaction_button.pressed.connect(_toggle_vehicle)
-	hud.add_child(interaction_button)
+	ui_root.add_child(interaction_button)
 	speed_label = Label.new()
 	speed_label.position = Vector2(850,520)
 	speed_label.text = ""
-	hud.add_child(speed_label)
+	ui_root.add_child(speed_label)
 	accelerate_button = Button.new()
 	accelerate_button.text = "بنزين"
 	accelerate_button.position = Vector2(1060, 470)
@@ -406,7 +410,7 @@ func _build_hud() -> void:
 	accelerate_button.button_down.connect(_touch_action.bind("accelerate", true))
 	accelerate_button.button_up.connect(_touch_action.bind("accelerate", false))
 	accelerate_button.visible = false
-	hud.add_child(accelerate_button)
+	ui_root.add_child(accelerate_button)
 	brake_button = Button.new()
 	brake_button.text = "فرامل / خلف"
 	brake_button.position = Vector2(930, 470)
@@ -414,28 +418,28 @@ func _build_hud() -> void:
 	brake_button.button_down.connect(_touch_action.bind("brake", true))
 	brake_button.button_up.connect(_touch_action.bind("brake", false))
 	brake_button.visible = false
-	hud.add_child(brake_button)
+	ui_root.add_child(brake_button)
 	var run := Button.new()
 	run.text = "جري"
 	run.position = Vector2(980,570)
 	run.custom_minimum_size = Vector2(100,70)
 	run.button_down.connect(func(): player.running = true)
 	run.button_up.connect(func(): player.running = false)
-	hud.add_child(run)
+	ui_root.add_child(run)
 
 	var pause_button := Button.new()
 	pause_button.text = "Ⅱ"
 	pause_button.position = Vector2(340, 18)
 	pause_button.custom_minimum_size = Vector2(72, 70)
 	pause_button.pressed.connect(func(): settings_return_to_menu = false; _toggle_settings())
-	hud.add_child(pause_button)
+	ui_root.add_child(pause_button)
 	settings_panel = PanelContainer.new()
 	settings_panel.layout_direction = Control.LAYOUT_DIRECTION_RTL
 	settings_panel.position = Vector2(440, 190)
 	settings_panel.custom_minimum_size = Vector2(400, 300)
 	settings_panel.visible = false
 	settings_panel.process_mode = Node.PROCESS_MODE_ALWAYS
-	hud.add_child(settings_panel)
+	ui_root.add_child(settings_panel)
 	var settings_box := VBoxContainer.new()
 	settings_box.add_theme_constant_override("separation", 16)
 	settings_panel.add_child(settings_box)
@@ -470,7 +474,7 @@ func _build_hud() -> void:
 	main_menu_panel.size = Vector2(460, 490)
 	main_menu_panel.custom_minimum_size = Vector2(460, 490)
 	main_menu_panel.process_mode = Node.PROCESS_MODE_ALWAYS
-	hud.add_child(main_menu_panel)
+	ui_root.add_child(main_menu_panel)
 	var menu_box := VBoxContainer.new()
 	menu_box.add_theme_constant_override("separation", 18)
 	main_menu_panel.add_child(menu_box)
