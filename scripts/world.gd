@@ -11,6 +11,8 @@ var taxi: CharacterBody3D
 var driving := false
 var speed_label: Label
 var interaction_button: Button
+var settings_panel: PanelContainer
+var quality_option: OptionButton
 
 func _ready() -> void:
 	_setup_input()
@@ -277,6 +279,7 @@ func _spawn_player() -> void:
 
 func _build_hud() -> void:
 	hud = CanvasLayer.new()
+	hud.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(hud)
 	var panel := PanelContainer.new()
 	panel.position = Vector2(18,18)
@@ -336,6 +339,47 @@ func _build_hud() -> void:
 	run.button_up.connect(func(): player.running = false)
 	hud.add_child(run)
 
+	var pause_button := Button.new()
+	pause_button.text = "Ⅱ"
+	pause_button.position = Vector2(1160, 560)
+	pause_button.custom_minimum_size = Vector2(72, 70)
+	pause_button.pressed.connect(_toggle_settings)
+	hud.add_child(pause_button)
+	settings_panel = PanelContainer.new()
+	settings_panel.position = Vector2(440, 190)
+	settings_panel.custom_minimum_size = Vector2(400, 300)
+	settings_panel.visible = false
+	hud.add_child(settings_panel)
+	var settings_box := VBoxContainer.new()
+	settings_box.add_theme_constant_override("separation", 16)
+	settings_panel.add_child(settings_box)
+	var settings_title := Label.new()
+	settings_title.text = "إعدادات اللعبة"
+	settings_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	settings_title.add_theme_font_size_override("font_size", 26)
+	settings_box.add_child(settings_title)
+	var quality_label := Label.new()
+	quality_label.text = "جودة الرسومات"
+	settings_box.add_child(quality_label)
+	quality_option = OptionButton.new()
+	quality_option.add_item("منخفضة — أداء أعلى", 0)
+	quality_option.add_item("متوسطة — متوازنة", 1)
+	quality_option.add_item("عالية — تفاصيل أكثر", 2)
+	settings_box.add_child(quality_option)
+	var apply_button := Button.new()
+	apply_button.text = "تطبيق الجودة"
+	apply_button.pressed.connect(_apply_quality)
+	settings_box.add_child(apply_button)
+	var resume_button := Button.new()
+	resume_button.text = "متابعة اللعب"
+	resume_button.pressed.connect(_toggle_settings)
+	settings_box.add_child(resume_button)
+	var settings := ConfigFile.new()
+	if settings.load("user://settings.cfg") == OK:
+		quality_option.select(int(settings.get_value("video", "quality", 1)))
+	else:
+		quality_option.select(1)
+
 func _touch_action(action: String, pressed: bool) -> void:
 	if pressed: Input.action_press(action)
 	else: Input.action_release(action)
@@ -360,3 +404,22 @@ func _save_game() -> void:
 	cfg.set_value("player","position",player.position)
 	cfg.set_value("progress","square_mission_complete",mission_complete)
 	cfg.save("user://save.cfg")
+
+func _toggle_settings() -> void:
+	if not is_instance_valid(settings_panel):
+		return
+	settings_panel.visible = not settings_panel.visible
+	get_tree().paused = settings_panel.visible
+
+func _apply_quality() -> void:
+	var quality := quality_option.get_selected_id()
+	var sun := get_node_or_null("Sun") as DirectionalLight3D
+	if is_instance_valid(sun):
+		sun.shadow_enabled = quality >= 1
+		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL if quality == 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	var env := get_node_or_null("WorldEnvironment") as WorldEnvironment
+	if is_instance_valid(env) and env.environment:
+		env.environment.ambient_light_energy = 0.62 if quality == 0 else (0.78 if quality == 1 else 0.95)
+	var cfg := ConfigFile.new()
+	cfg.set_value("video", "quality", quality)
+	cfg.save("user://settings.cfg")
