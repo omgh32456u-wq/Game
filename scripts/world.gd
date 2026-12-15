@@ -15,6 +15,7 @@ var speed_label: Label
 var interaction_button: Button
 var settings_panel: PanelContainer
 var quality_option: OptionButton
+var mission_checkpoints: Array[Vector3] = [Vector3(-20, 0.8, -20), Vector3(18, 0.8, 18), Vector3(2.2, 0.8, 2.2)]
 
 func _ready() -> void:
 	_setup_input()
@@ -85,7 +86,17 @@ func _build_environment() -> void:
 	add_child(ground)
 
 func _build_city() -> void:
-	# Procedural Egyptian Delta town blockout: connected streets, shops, homes and landmarks.
+	var osm_city := Node3D.new()
+	osm_city.name = "OSMCity"
+	osm_city.set_script(load("res://scripts/osm_city.gd"))
+	add_child(osm_city)
+	if osm_city.build_from_file("res://data/abu_kabir_osm.json"):
+		var osm_points: Array = osm_city.get_mission_points()
+		if osm_points.size() >= 3:
+			mission_checkpoints = [osm_points[0], osm_points[1], osm_points[2]]
+		return
+	osm_city.queue_free()
+	# Offline fallback only when the packaged OpenStreetMap extract is unavailable.
 	var road_mat := Color(0.19,0.20,0.21)
 	for z in range(-100, 101, 24):
 		_add_box("Street", Vector3(0,0.01,z), Vector3(260,0.08,8), road_mat)
@@ -160,7 +171,7 @@ func _spawn_traffic() -> void:
 func _create_mission_zone() -> void:
 	mission_area = Area3D.new()
 	mission_area.name = "MissionCheckpoint"
-	mission_area.position = Vector3(-20, 0.8, -20)
+	mission_area.position = mission_checkpoints[0]
 	var collision := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = 5.5
@@ -170,7 +181,7 @@ func _create_mission_zone() -> void:
 	add_child(mission_area)
 	mission_marker = Node3D.new()
 	mission_marker.name = "MissionMarker"
-	mission_marker.position = Vector3(-20, 1.8, -20)
+	mission_marker.position = mission_checkpoints[0] + Vector3(0, 1.0, 0)
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
 	torus.inner_radius = 1.05
@@ -188,22 +199,17 @@ func _on_mission_area_entered(body: Node3D) -> void:
 	if (body != player and not (driving and body == taxi)) or mission_complete:
 		return
 	mission_stage += 1
-	var checkpoints := [
-		Vector3(-20, 0.8, -20),
-		Vector3(18, 0.8, 18),
-		Vector3(2.2, 0.8, 2.2)
-	]
 	var names := ["ميدان المدينة", "المسجد", "نقطة البداية"]
-	if mission_stage >= checkpoints.size():
+	if mission_stage >= mission_checkpoints.size():
 		mission_complete = true
 		mission_label.text = "مبروك! أنهيت جولة أبو كبير — المهمة اكتملت"
 		if is_instance_valid(mission_marker):
 			mission_marker.queue_free()
 			mission_marker = null
 		return
-	mission_area.position = checkpoints[mission_stage]
+	mission_area.position = mission_checkpoints[mission_stage]
 	if is_instance_valid(mission_marker):
-		mission_marker.position = checkpoints[mission_stage] + Vector3(0, 1.0, 0)
+		mission_marker.position = mission_checkpoints[mission_stage] + Vector3(0, 1.0, 0)
 	mission_label.text = "تم: %s  |  التالي: %s" % [names[mission_stage - 1], names[mission_stage]]
 
 func _add_tree(p: Vector3) -> void:
@@ -408,9 +414,8 @@ func _load_game() -> void:
 		mission_complete = bool(cfg.get_value("progress", "square_mission_complete", mission_stage >= 3))
 		mission_stage = clampi(mission_stage, 0, 3)
 		if mission_stage > 0 and mission_stage < 3:
-			var checkpoints := [Vector3(-20, 0.8, -20), Vector3(18, 0.8, 18), Vector3(2.2, 0.8, 2.2)]
-			mission_area.position = checkpoints[mission_stage]
-			mission_marker.position = checkpoints[mission_stage] + Vector3(0, 1.0, 0)
+			mission_area.position = mission_checkpoints[mission_stage]
+			mission_marker.position = mission_checkpoints[mission_stage] + Vector3(0, 1.0, 0)
 		mission_label.text = "الجولة مكتملة — استكشف المدينة!" if mission_complete else "تم تحميل تقدمك — أكمل جولة المدينة!"
 		if mission_complete and is_instance_valid(mission_marker):
 			mission_marker.queue_free()
