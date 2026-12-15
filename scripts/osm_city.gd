@@ -10,6 +10,7 @@ var road_count := 0
 var building_count := 0
 var poi_count := 0
 var mission_points: Array[Vector3] = []
+var mission_names: Array[String] = []
 
 func build_from_file(path: String) -> bool:
 	if not FileAccess.file_exists(path):
@@ -145,6 +146,7 @@ func _add_poi(parent: Node3D, element: Dictionary, tags: Dictionary) -> void:
 	marker.position = p
 	if mission_points.size() < 24:
 		mission_points.append(p + Vector3(0, 0.8, 0))
+		mission_names.append(str(tags.get("name:ar", tags.get("name", tags.get("shop", tags.get("amenity", "مكان"))))))
 	var pole := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = 0.18
@@ -167,6 +169,9 @@ func _add_poi(parent: Node3D, element: Dictionary, tags: Dictionary) -> void:
 
 func get_mission_points() -> Array[Vector3]:
 	return mission_points.duplicate()
+
+func get_mission_names() -> Array[String]:
+	return mission_names.duplicate()
 
 func _add_way_poi(parent: Node3D, geometry: Array, tags: Dictionary) -> void:
 	var mid: Dictionary = geometry[int(geometry.size() / 2)]
