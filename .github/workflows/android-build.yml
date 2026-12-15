@@ -5,6 +5,9 @@ on:
     branches: [main, "feature/abk-life-game"]
   pull_request:
     branches: [main]
+concurrency:
+  group: abk-life-android-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
