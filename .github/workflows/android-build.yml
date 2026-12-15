@@ -68,8 +68,15 @@ jobs:
           godot --headless --editor --path . --quit
       - name: Import and validate project scripts
         run: godot --headless --editor --path . --quit
-      - name: Smoke-test main scene
-        run: godot --headless --path . --quit-after 5
+      - name: Smoke-test main scene and fail on runtime script errors
+        shell: bash
+        run: |
+          set -o pipefail
+          godot --headless --path . --quit-after 12 2>&1 | tee /tmp/abk-smoke.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Invalid assignment|Cannot call method" /tmp/abk-smoke.log; then
+            echo "Runtime script errors detected in main scene."
+            exit 1
+          fi
       - name: Create Android debug signing key
         run: |
           mkdir -p "$HOME/.android"
