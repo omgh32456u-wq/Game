@@ -15,6 +15,8 @@ var speed_label: Label
 var interaction_button: Button
 var settings_panel: PanelContainer
 var quality_option: OptionButton
+var accelerate_button: Button
+var brake_button: Button
 var mission_checkpoints: Array[Vector3] = [Vector3(-20, 0.8, -20), Vector3(18, 0.8, 18), Vector3(2.2, 0.8, 2.2)]
 
 func _ready() -> void:
@@ -280,7 +282,10 @@ func _toggle_vehicle() -> void:
 		player.set_physics_process(false)
 		taxi.set_driving(true)
 		interaction_button.text = "ترجل"
-		mission_label.text = "أنت تقود الآن — WASD للتحكم، E للنزول"
+		mission_label.text = "أنت تقود الآن — استخدم دواسات القيادة"
+		if is_instance_valid(accelerate_button):
+			accelerate_button.visible = true
+			brake_button.visible = true
 	elif driving:
 		driving = false
 		taxi.set_driving(false)
@@ -291,6 +296,9 @@ func _toggle_vehicle() -> void:
 		if player_camera: player_camera.current = true
 		interaction_button.text = "اركب"
 		mission_label.text = "يمكنك استكشاف المدينة سيراً أو بالسيارة"
+		if is_instance_valid(accelerate_button):
+			accelerate_button.visible = false
+			brake_button.visible = false
 
 func _spawn_player() -> void:
 	player = CharacterBody3D.new()
@@ -353,6 +361,22 @@ func _build_hud() -> void:
 	speed_label.position = Vector2(850,520)
 	speed_label.text = ""
 	hud.add_child(speed_label)
+	accelerate_button = Button.new()
+	accelerate_button.text = "بنزين"
+	accelerate_button.position = Vector2(1060, 470)
+	accelerate_button.custom_minimum_size = Vector2(110, 70)
+	accelerate_button.button_down.connect(_touch_action.bind("accelerate", true))
+	accelerate_button.button_up.connect(_touch_action.bind("accelerate", false))
+	accelerate_button.visible = false
+	hud.add_child(accelerate_button)
+	brake_button = Button.new()
+	brake_button.text = "فرامل / خلف"
+	brake_button.position = Vector2(930, 470)
+	brake_button.custom_minimum_size = Vector2(120, 70)
+	brake_button.button_down.connect(_touch_action.bind("brake", true))
+	brake_button.button_up.connect(_touch_action.bind("brake", false))
+	brake_button.visible = false
+	hud.add_child(brake_button)
 	var run := Button.new()
 	run.text = "جري"
 	run.position = Vector2(980,570)
@@ -410,6 +434,10 @@ func _load_game() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://save.cfg") == OK:
 		player.position = cfg.get_value("player","position",player.position)
+		player.rotation = cfg.get_value("player", "rotation", player.rotation)
+		if is_instance_valid(taxi):
+			taxi.position = cfg.get_value("vehicle", "taxi_position", taxi.position)
+			taxi.rotation = cfg.get_value("vehicle", "taxi_rotation", taxi.rotation)
 		mission_stage = int(cfg.get_value("progress", "mission_stage", 0))
 		mission_complete = bool(cfg.get_value("progress", "square_mission_complete", mission_stage >= 3))
 		mission_stage = clampi(mission_stage, 0, 3)
@@ -429,6 +457,10 @@ func _save_game() -> void:
 	if not is_instance_valid(player): return
 	var cfg := ConfigFile.new()
 	cfg.set_value("player","position",player.position)
+	cfg.set_value("player", "rotation", player.rotation)
+	if is_instance_valid(taxi):
+		cfg.set_value("vehicle", "taxi_position", taxi.position)
+		cfg.set_value("vehicle", "taxi_rotation", taxi.rotation)
 	cfg.set_value("progress", "square_mission_complete", mission_complete)
 	cfg.set_value("progress", "mission_stage", mission_stage)
 	cfg.save("user://save.cfg")
