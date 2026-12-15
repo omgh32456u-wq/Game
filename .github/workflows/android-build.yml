@@ -65,12 +65,25 @@ jobs:
         run: godot --headless --editor --path . --quit
       - name: Smoke-test main scene
         run: godot --headless --path . --quit-after 5
-      - name: Export debug APK
+      - name: Create Android debug signing key
         run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+      - name: Export and verify signed debug APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/../.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$HOME/.android/debug.keystore"
           mkdir -p build
           godot --headless --path . --verbose --export-debug Android build/ABK-LIFE.apk 2>&1 | tee /tmp/abk-export.log
           test -s build/ABK-LIFE.apk
           unzip -l build/ABK-LIFE.apk | grep -q "abu_kabir_osm.geojson"
+          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          "$APKSIGNER" verify --verbose --print-certs build/ABK-LIFE.apk
+          "$ANDROID_HOME/build-tools/34.0.0/zipalign" -c -v 4 build/ABK-LIFE.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging build/ABK-LIFE.apk | grep -E "package: name='com.abklife.game'|application-label:'ABK LIFE'"
           file build/ABK-LIFE.apk
       - uses: actions/upload-artifact@v4
         with:
