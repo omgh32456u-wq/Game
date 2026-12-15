@@ -6,7 +6,9 @@ var hud: CanvasLayer
 var mission_label: Label
 var time_of_day := 0.32
 var mission_complete := false
+var mission_stage := 0
 var mission_marker: Node3D
+var mission_area: Area3D
 var taxi: CharacterBody3D
 var driving := false
 var speed_label: Label
@@ -155,16 +157,16 @@ func _spawn_traffic() -> void:
 		add_child(car)
 
 func _create_mission_zone() -> void:
-	var area := Area3D.new()
-	area.name = "TownSquareMission"
-	area.position = Vector3(-20, 0.8, -20)
+	mission_area = Area3D.new()
+	mission_area.name = "MissionCheckpoint"
+	mission_area.position = Vector3(-20, 0.8, -20)
 	var collision := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = 5.5
 	collision.shape = sphere
-	area.add_child(collision)
-	area.body_entered.connect(_on_mission_area_entered)
-	add_child(area)
+	mission_area.add_child(collision)
+	mission_area.body_entered.connect(_on_mission_area_entered)
+	add_child(mission_area)
 	mission_marker = Node3D.new()
 	mission_marker.name = "MissionMarker"
 	mission_marker.position = Vector3(-20, 1.8, -20)
@@ -182,13 +184,26 @@ func _create_mission_zone() -> void:
 	add_child(mission_marker)
 
 func _on_mission_area_entered(body: Node3D) -> void:
-	if body != player or mission_complete:
+	if (body != player and not (driving and body == taxi)) or mission_complete:
 		return
-	mission_complete = true
-	mission_label.text = "أحسنت! وصلت إلى ميدان المدينة — المهمة اكتملت"
+	mission_stage += 1
+	var checkpoints := [
+		Vector3(-20, 0.8, -20),
+		Vector3(18, 0.8, 18),
+		Vector3(2.2, 0.8, 2.2)
+	]
+	var names := ["ميدان المدينة", "المسجد", "نقطة البداية"]
+	if mission_stage >= checkpoints.size():
+		mission_complete = true
+		mission_label.text = "مبروك! أنهيت جولة أبو كبير — المهمة اكتملت"
+		if is_instance_valid(mission_marker):
+			mission_marker.queue_free()
+			mission_marker = null
+		return
+	mission_area.position = checkpoints[mission_stage]
 	if is_instance_valid(mission_marker):
-		mission_marker.queue_free()
-		mission_marker = null
+		mission_marker.position = checkpoints[mission_stage] + Vector3(0, 1.0, 0)
+	mission_label.text = "تم: %s  |  التالي: %s" % [names[mission_stage - 1], names[mission_stage]]
 
 func _add_tree(p: Vector3) -> void:
 	_add_cylinder("TreeTrunk", p+Vector3(0,1.2,0), 0.22, 2.4, Color(0.34,0.22,0.12))
@@ -388,8 +403,14 @@ func _load_game() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load("user://save.cfg") == OK:
 		player.position = cfg.get_value("player","position",player.position)
-		mission_complete = cfg.get_value("progress","square_mission_complete",false)
-		mission_label.text = "المهمة مكتملة — استكشف المدينة!" if mission_complete else "تم تحميل تقدمك — زور ميدان المدينة!"
+		mission_stage = int(cfg.get_value("progress", "mission_stage", 0))
+		mission_complete = bool(cfg.get_value("progress", "square_mission_complete", mission_stage >= 3))
+		mission_stage = clampi(mission_stage, 0, 3)
+		if mission_stage > 0 and mission_stage < 3:
+			var checkpoints := [Vector3(-20, 0.8, -20), Vector3(18, 0.8, 18), Vector3(2.2, 0.8, 2.2)]
+			mission_area.position = checkpoints[mission_stage]
+			mission_marker.position = checkpoints[mission_stage] + Vector3(0, 1.0, 0)
+		mission_label.text = "الجولة مكتملة — استكشف المدينة!" if mission_complete else "تم تحميل تقدمك — أكمل جولة المدينة!"
 		if mission_complete and is_instance_valid(mission_marker):
 			mission_marker.queue_free()
 			mission_marker = null
@@ -402,7 +423,8 @@ func _save_game() -> void:
 	if not is_instance_valid(player): return
 	var cfg := ConfigFile.new()
 	cfg.set_value("player","position",player.position)
-	cfg.set_value("progress","square_mission_complete",mission_complete)
+	cfg.set_value("progress", "square_mission_complete", mission_complete)
+	cfg.set_value("progress", "mission_stage", mission_stage)
 	cfg.save("user://save.cfg")
 
 func _toggle_settings() -> void:
