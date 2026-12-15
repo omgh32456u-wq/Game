@@ -44,6 +44,13 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
+      - name: Download Abu Kabir OpenStreetMap extract
+        shell: bash
+        run: |
+          mkdir -p data
+          QUERY='[out:json][timeout:90];(way["highway"](30.716,31.655,30.738,31.690);way["building"](30.716,31.655,30.738,31.690);node["amenity"](30.716,31.655,30.738,31.690);node["shop"](30.716,31.655,30.738,31.690);node["tourism"](30.716,31.655,30.738,31.690););out body geom;'
+          curl -fsSL --retry 2 --retry-delay 3 --get --data-urlencode "data=$QUERY" https://overpass-api.de/api/interpreter -o data/abu_kabir_osm.json || curl -fsSL --retry 2 --retry-delay 3 --get --data-urlencode "data=$QUERY" https://overpass.kumi.systems/api/interpreter -o data/abu_kabir_osm.json
+          python -c "import json; d=json.load(open('data/abu_kabir_osm.json')); assert len(d.get('elements', [])) > 20, 'OSM extract unexpectedly empty'; print('Packaged OSM elements:', len(d['elements']))"
       - name: Install Godot export templates and configure Android paths
         run: |
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable ~/.config/godot
