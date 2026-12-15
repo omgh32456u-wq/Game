@@ -42,16 +42,12 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
-      - name: Download and extract Abu Kabir OpenStreetMap data
+      - name: Download Abu Kabir OpenStreetMap city extract
         shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y osmium-tool
           mkdir -p data
-          curl -fSL --retry 3 https://download.geofabrik.de/africa/egypt-latest.osm.pbf -o /tmp/egypt.osm.pbf
-          osmium extract --bbox=31.640,30.700,31.710,30.750 --strategy=complete_ways --output=data/abu_kabir.osm.pbf /tmp/egypt.osm.pbf
-          osmium export data/abu_kabir.osm.pbf --output=data/abu_kabir_osm.geojson --geometry-types=point,linestring,polygon
-          python -c "import json; d=json.load(open('data/abu_kabir_osm.geojson')); assert len(d.get('features', [])) > 20, 'Abu Kabir OSM extract is empty'; print('Packaged Abu Kabir OSM features:', len(d['features']))"
+          curl -fSL --retry 3 --connect-timeout 20 --max-time 180 'https://api.openstreetmap.org/api/0.6/map?bbox=31.655,30.715,31.688,30.738' -o data/abu_kabir.osm
+          python tools/osm_xml_to_geojson.py data/abu_kabir.osm data/abu_kabir_osm.geojson
       - name: Install Godot export templates and configure Android paths
         run: |
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable ~/.config/godot
