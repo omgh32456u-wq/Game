@@ -34,9 +34,11 @@ func build_from_file(path: String) -> bool:
 		if element.get("type", "") == "way":
 			var geometry: Array = element.get("geometry", [])
 			if tags.has("highway") and geometry.size() >= 2:
-				_add_road(roads, geometry, str(tags.get("highway", "residential")))
+				_add_road(roads, geometry, str(tags.get("highway", "residential")), str(tags.get("name:ar", tags.get("name", ""))))
 			elif tags.has("building") and geometry.size() >= 4:
 				_add_building(buildings, geometry, tags)
+				if tags.has("amenity") or tags.has("shop") or tags.has("tourism"):
+					_add_way_poi(landmarks, geometry, tags)
 		elif element.get("type", "") == "node" and (tags.has("amenity") or tags.has("shop") or tags.has("tourism")):
 			_add_poi(landmarks, element, tags)
 	return road_count > 0
@@ -44,7 +46,7 @@ func build_from_file(path: String) -> bool:
 func _to_local(lat: float, lon: float) -> Vector3:
 	return Vector3((lon - CENTER_LON) * METERS_PER_LON, 0.0, -(lat - CENTER_LAT) * METERS_PER_LAT)
 
-func _add_road(parent: Node3D, geometry: Array, kind: String) -> void:
+func _add_road(parent: Node3D, geometry: Array, kind: String, road_name: String) -> void:
 	var width := 5.5
 	if kind in ["primary", "trunk", "secondary"]:
 		width = 8.0
@@ -81,6 +83,14 @@ func _add_road(parent: Node3D, geometry: Array, kind: String) -> void:
 		segment.rotation.y = atan2(delta.x, delta.z)
 		parent.add_child(segment)
 		road_count += 1
+	if not road_name.is_empty() and geometry.size() > 1:
+		var mid: Dictionary = geometry[int(geometry.size() / 2)]
+		var road_label := Label3D.new()
+		road_label.text = road_name
+		road_label.position = _to_local(float(mid.lat), float(mid.lon)) + Vector3(0, 0.35, 0)
+		road_label.font_size = 26
+		road_label.outline_size = 5
+		parent.add_child(road_label)
 
 func _add_building(parent: Node3D, geometry: Array, tags: Dictionary) -> void:
 	var min_x := INF
@@ -151,3 +161,8 @@ func _add_poi(parent: Node3D, element: Dictionary, tags: Dictionary) -> void:
 
 func get_mission_points() -> Array[Vector3]:
 	return mission_points.duplicate()
+
+func _add_way_poi(parent: Node3D, geometry: Array, tags: Dictionary) -> void:
+	var mid: Dictionary = geometry[int(geometry.size() / 2)]
+	var element := {"lat": mid.lat, "lon": mid.lon}
+	_add_poi(parent, element, tags)
