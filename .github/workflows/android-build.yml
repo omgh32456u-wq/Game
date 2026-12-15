@@ -42,16 +42,16 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
-      - name: Download Abu Kabir OpenStreetMap extract
+      - name: Download and extract Abu Kabir OpenStreetMap data
         shell: bash
         run: |
+          sudo apt-get update
+          sudo apt-get install -y osmium-tool
           mkdir -p data
-          QUERY='[out:json][timeout:180];(way(around:3000,30.7252,31.6709)["highway"];way(around:3000,30.7252,31.6709)["building"];node(around:3000,30.7252,31.6709)["amenity"];node(around:3000,30.7252,31.6709)["shop"];node(around:3000,30.7252,31.6709)["tourism"];);out body geom;'
-          for SERVER in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
-            curl -fsSL --max-time 210 --get --data-urlencode "data=$QUERY" "$SERVER" -o data/abu_kabir_osm.json || continue
-            if python -c "import json; d=json.load(open('data/abu_kabir_osm.json')); assert len(d.get('elements', [])) > 20"; then break; fi
-          done
-          python -c "import json; d=json.load(open('data/abu_kabir_osm.json')); assert len(d.get('elements', [])) > 20, 'No usable Abu Kabir OSM data from Overpass'; print('Packaged OSM elements:', len(d['elements']))"
+          curl -fSL --retry 3 https://download.geofabrik.de/africa/egypt-latest.osm.pbf -o /tmp/egypt.osm.pbf
+          osmium extract --bbox=31.640,30.700,31.710,30.750 --strategy=complete_ways --output=data/abu_kabir.osm.pbf /tmp/egypt.osm.pbf
+          osmium export data/abu_kabir.osm.pbf --output=data/abu_kabir_osm.geojson --geometry-types=point,linestring,polygon
+          python -c "import json; d=json.load(open('data/abu_kabir_osm.geojson')); assert len(d.get('features', [])) > 20, 'Abu Kabir OSM extract is empty'; print('Packaged Abu Kabir OSM features:', len(d['features']))"
       - name: Install Godot export templates and configure Android paths
         run: |
           mkdir -p ~/.local/share/godot/export_templates/4.3.stable ~/.config/godot
