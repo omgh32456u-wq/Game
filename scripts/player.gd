@@ -6,7 +6,6 @@ class_name ABKPlayer
 @export var jump_velocity := 5.0
 @export var acceleration := 18.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
-var input_vector := Vector2.ZERO
 var running := false
 var joystick_vector := Vector2.ZERO
 var camera_pivot: Node3D
@@ -46,8 +45,9 @@ func _physics_process(delta: float) -> void:
 	var keyboard := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction_input := keyboard if keyboard.length() > 0.1 else joystick_vector
 	var basis := camera_pivot.global_transform.basis
-	var direction := (basis.x * direction_input.x + -basis.z * direction_input.y)
-	direction.y = 0
+	# Input.get_vector returns a negative Y value for forward.
+	var direction := basis.x * direction_input.x + basis.z * direction_input.y
+	direction.y = 0.0
 	direction = direction.normalized()
 	var speed := run_speed if running or Input.is_action_pressed("run") else walk_speed
 	var target := direction * speed
