@@ -17,7 +17,11 @@ var settings_panel: PanelContainer
 var quality_option: OptionButton
 var accelerate_button: Button
 var brake_button: Button
+var minimap_camera: Camera3D
+var main_menu_panel: PanelContainer
+var settings_return_to_menu := false
 var mission_checkpoints: Array[Vector3] = [Vector3(-20, 0.8, -20), Vector3(18, 0.8, 18), Vector3(2.2, 0.8, 2.2)]
+var mission_names: Array[String] = ["ميدان المدينة", "المسجد", "نقطة البداية"]
 
 func _ready() -> void:
 	_setup_input()
@@ -31,6 +35,8 @@ func _ready() -> void:
 	_build_hud()
 	_apply_quality()
 	_load_game()
+	main_menu_panel.visible = true
+	get_tree().paused = true
 
 func _process(delta: float) -> void:
 	time_of_day = fposmod(time_of_day + delta * 0.00022, 1.0)
@@ -39,6 +45,8 @@ func _process(delta: float) -> void:
 		sun.rotation_degrees.x = -18.0 + sin(time_of_day * TAU) * 12.0
 	if is_instance_valid(mission_marker):
 		mission_marker.position.y = 1.8 + sin(Time.get_ticks_msec() * 0.002) * 0.22
+	if is_instance_valid(minimap_camera) and is_instance_valid(player):
+		minimap_camera.position = Vector3(player.global_position.x, 120.0, player.global_position.z)
 	if Input.is_action_just_pressed("interact"):
 		_toggle_vehicle()
 	if driving and is_instance_valid(taxi) and is_instance_valid(speed_label):
@@ -94,8 +102,11 @@ func _build_city() -> void:
 	add_child(osm_city)
 	if bool(osm_city.call("build_from_file", "res://data/abu_kabir_osm.geojson")):
 		var osm_points: Array = osm_city.call("get_mission_points")
+		var osm_names: Array = osm_city.call("get_mission_names")
 		if osm_points.size() >= 3:
 			mission_checkpoints = [osm_points[0], osm_points[1], osm_points[2]]
+		if osm_names.size() >= 3:
+			mission_names = [str(osm_names[0]), str(osm_names[1]), str(osm_names[2])]
 		return
 	osm_city.queue_free()
 	# Offline fallback only when the packaged OpenStreetMap extract is unavailable.
@@ -201,7 +212,6 @@ func _on_mission_area_entered(body: Node3D) -> void:
 	if (body != player and not (driving and body == taxi)) or mission_complete:
 		return
 	mission_stage += 1
-	var names := ["ميدان المدينة", "المسجد", "نقطة البداية"]
 	if mission_stage >= mission_checkpoints.size():
 		mission_complete = true
 		mission_label.text = "مبروك! أنهيت جولة أبو كبير — المهمة اكتملت"
@@ -212,7 +222,7 @@ func _on_mission_area_entered(body: Node3D) -> void:
 	mission_area.position = mission_checkpoints[mission_stage]
 	if is_instance_valid(mission_marker):
 		mission_marker.position = mission_checkpoints[mission_stage] + Vector3(0, 1.0, 0)
-	mission_label.text = "تم: %s  |  التالي: %s" % [names[mission_stage - 1], names[mission_stage]]
+	mission_label.text = "وصلت إلى: %s  |  الوجهة التالية: %s" % [mission_names[mission_stage - 1], mission_names[mission_stage]]
 
 func _add_tree(p: Vector3) -> void:
 	_add_cylinder("TreeTrunk", p+Vector3(0,1.2,0), 0.22, 2.4, Color(0.34,0.22,0.12))
@@ -328,13 +338,23 @@ func _build_hud() -> void:
 	help.text = "WASD / الأسهم للحركة • Shift للجري • Space للقفز"
 	help.position = Vector2(18,104)
 	hud.add_child(help)
-	var map_panel := PanelContainer.new()
-	map_panel.position = Vector2(1010,18)
-	map_panel.custom_minimum_size = Vector2(245,190)
-	hud.add_child(map_panel)
-	var map_text := Label.new()
-	map_text.text = "خريطة أبو كبير\n\n■ ميدان المدينة\n● المسجد\n━ شارع التحرير\n\n(خريطة استكشافية أولية)"
-	map_panel.add_child(map_text)
+	var map_container := SubViewportContainer.new()
+	map_container.position = Vector2(1010, 18)
+	map_container.size = Vector2(245, 190)
+	map_container.stretch = true
+	hud.add_child(map_container)
+	var map_viewport := SubViewport.new()
+	map_viewport.size = Vector2i(512, 400)
+	map_viewport.world_3d = get_viewport().world_3d
+	map_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	map_container.add_child(map_viewport)
+	minimap_camera = Camera3D.new()
+	minimap_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	minimap_camera.size = 150.0
+	minimap_camera.position = Vector3(0, 120, 0)
+	minimap_camera.rotation_degrees = Vector3(-90, 0, 0)
+	minimap_camera.current = true
+	map_viewport.add_child(minimap_camera)
 	var touch := HBoxContainer.new()
 	touch.position = Vector2(18,560)
 	hud.add_child(touch)
@@ -389,12 +409,13 @@ func _build_hud() -> void:
 	pause_button.text = "Ⅱ"
 	pause_button.position = Vector2(340, 18)
 	pause_button.custom_minimum_size = Vector2(72, 70)
-	pause_button.pressed.connect(_toggle_settings)
+	pause_button.pressed.connect(func(): settings_return_to_menu = false; _toggle_settings())
 	hud.add_child(pause_button)
 	settings_panel = PanelContainer.new()
 	settings_panel.position = Vector2(440, 190)
 	settings_panel.custom_minimum_size = Vector2(400, 300)
 	settings_panel.visible = false
+	settings_panel.process_mode = Node.PROCESS_MODE_ALWAYS
 	hud.add_child(settings_panel)
 	var settings_box := VBoxContainer.new()
 	settings_box.add_theme_constant_override("separation", 16)
@@ -420,6 +441,49 @@ func _build_hud() -> void:
 	resume_button.text = "متابعة اللعب"
 	resume_button.pressed.connect(_toggle_settings)
 	settings_box.add_child(resume_button)
+	var menu_button := Button.new()
+	menu_button.text = "القائمة الرئيسية"
+	menu_button.pressed.connect(_return_to_main_menu)
+	settings_box.add_child(menu_button)
+	main_menu_panel = PanelContainer.new()
+	main_menu_panel.position = Vector2(410, 115)
+	main_menu_panel.size = Vector2(460, 490)
+	main_menu_panel.custom_minimum_size = Vector2(460, 490)
+	main_menu_panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	hud.add_child(main_menu_panel)
+	var menu_box := VBoxContainer.new()
+	menu_box.add_theme_constant_override("separation", 18)
+	main_menu_panel.add_child(menu_box)
+	var game_title := Label.new()
+	game_title.text = "ABK LIFE\nأبو كبير لايف"
+	game_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	game_title.add_theme_font_size_override("font_size", 34)
+	menu_box.add_child(game_title)
+	var menu_subtitle := Label.new()
+	menu_subtitle.text = "عيش يومك في شوارع أبو كبير"
+	menu_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu_box.add_child(menu_subtitle)
+	var start_button := Button.new()
+	start_button.text = "ابدأ اللعبة"
+	start_button.custom_minimum_size = Vector2(400, 64)
+	start_button.pressed.connect(_start_game)
+	menu_box.add_child(start_button)
+	var continue_button := Button.new()
+	continue_button.text = "متابعة"
+	continue_button.custom_minimum_size = Vector2(400, 64)
+	continue_button.pressed.connect(_start_game)
+	menu_box.add_child(continue_button)
+	var menu_settings_button := Button.new()
+	menu_settings_button.text = "الإعدادات"
+	menu_settings_button.custom_minimum_size = Vector2(400, 64)
+	menu_settings_button.pressed.connect(_open_settings_from_menu)
+	menu_box.add_child(menu_settings_button)
+	var exit_button := Button.new()
+	exit_button.text = "خروج"
+	exit_button.custom_minimum_size = Vector2(400, 64)
+	exit_button.pressed.connect(_quit_game)
+	menu_box.add_child(exit_button)
+
 	var settings := ConfigFile.new()
 	if settings.load("user://settings.cfg") == OK:
 		quality_option.select(int(settings.get_value("video", "quality", 1)))
@@ -469,7 +533,35 @@ func _toggle_settings() -> void:
 	if not is_instance_valid(settings_panel):
 		return
 	settings_panel.visible = not settings_panel.visible
-	get_tree().paused = settings_panel.visible
+	if settings_panel.visible:
+		get_tree().paused = true
+	elif settings_return_to_menu:
+		main_menu_panel.visible = true
+		get_tree().paused = true
+	else:
+		get_tree().paused = false
+
+func _start_game() -> void:
+	main_menu_panel.visible = false
+	settings_panel.visible = false
+	get_tree().paused = false
+
+func _open_settings_from_menu() -> void:
+	main_menu_panel.visible = false
+	settings_return_to_menu = true
+	settings_panel.visible = true
+	get_tree().paused = true
+
+func _return_to_main_menu() -> void:
+	_save_game()
+	settings_panel.visible = false
+	main_menu_panel.visible = true
+	settings_return_to_menu = true
+	get_tree().paused = true
+
+func _quit_game() -> void:
+	_save_game()
+	get_tree().quit()
 
 func _apply_quality() -> void:
 	var quality := quality_option.get_selected_id()
