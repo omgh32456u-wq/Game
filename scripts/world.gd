@@ -124,8 +124,7 @@ func _spawn_traffic() -> void:
 	var car_script = load("res://scripts/traffic_car.gd")
 	var paints := [Color("#b83d32"), Color("#e0d5bd"), Color("#315d7b"), Color("#d2a33c"), Color("#4c5550"), Color("#eeeeea")]
 	for i in range(12):
-		var car := Node3D.new()
-		car.set_script(car_script)
+		var car = car_script.new()
 		car.name = "Traffic_%02d" % i
 		car.speed = 4.0 + float(i % 4) * 0.8
 		car.paint = paints[i % paints.size()]
