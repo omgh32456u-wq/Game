@@ -3,8 +3,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main, "feature/abk-life-game"]
-  pull_request:
-    branches: [main]
 concurrency:
   group: abk-life-android-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
@@ -48,7 +46,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p data
-          QUERY='[out:json][timeout:180];(way["highway"](30.700,31.640,30.750,31.710);way["building"](30.700,31.640,30.750,31.710);node["amenity"](30.700,31.640,30.750,31.710);node["shop"](30.700,31.640,30.750,31.710);node["tourism"](30.700,31.640,30.750,31.710););out body geom;'
+          QUERY='[out:json][timeout:180];(way(around:3000,30.7252,31.6709)["highway"];way(around:3000,30.7252,31.6709)["building"];node(around:3000,30.7252,31.6709)["amenity"];node(around:3000,30.7252,31.6709)["shop"];node(around:3000,30.7252,31.6709)["tourism"];);out body geom;'
           for SERVER in https://overpass-api.de/api/interpreter https://overpass.kumi.systems/api/interpreter https://overpass.private.coffee/api/interpreter; do
             curl -fsSL --max-time 210 --get --data-urlencode "data=$QUERY" "$SERVER" -o data/abu_kabir_osm.json || continue
             if python -c "import json; d=json.load(open('data/abu_kabir_osm.json')); assert len(d.get('elements', [])) > 20"; then break; fi
