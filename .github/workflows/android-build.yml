@@ -4,8 +4,8 @@ on:
   push:
     branches: [main, "feature/abk-life-game"]
 concurrency:
-  group: abk-life-android-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: true
+  group: abk-life-android-${{ github.run_id }}
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
